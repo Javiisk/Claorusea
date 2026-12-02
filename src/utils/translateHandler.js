@@ -5,27 +5,29 @@ import axios from 'axios';
 // Memoria temporal para guardar el texto
 const textToTranslate = new Map();
 
-// Función para traducir con MyMemory usando Axios
-async function translateWithMyMemory(text, targetLang) {
-    const url = 'https://api.mymemory.translated.net/get';
-    
-    const params = {
-        q: text,
-        langpair: `Autodetect|${targetLang}`,
-        // Tu correo para subir el límite diario a 50,000 caracteres
-        de: 'floiriuas@gmail.com' 
+// Función para traducir con RapidAPI (Google Translate)
+async function translateWithRapidAPI(text, targetLang) {
+    const options = {
+        method: 'POST',
+        url: 'https://google-api31.p.rapidapi.com/translate', // Endpoint de tu captura
+        headers: {
+            'content-type': 'application/json',
+            'X-RapidAPI-Key': process.env.RAPIDAPI_KEY, // Se lee desde Render
+            'X-RapidAPI-Host': 'google-api31.p.rapidapi.com'
+        },
+        data: {
+            text: text,
+            to: targetLang, // 'es' para español, 'ru' para ruso
+            from: 'auto'    // Detección automática del idioma origen
+        }
     };
 
     try {
-        const response = await axios.get(url, { params });
-        
-        if (response.data && response.data.responseStatus === 200) {
-            return response.data.responseData.translatedText;
-        } else {
-            throw new Error(response.data.responseDetails || 'Error en la API de MyMemory');
-        }
+        const response = await axios.request(options);
+        // La API puede devolver el texto en diferentes propiedades. Intentamos varias.
+        return response.data.translation || response.data.translated_text || response.data.data?.translations?.[0]?.translatedText || "Error: Formato de respuesta desconocido.";
     } catch (error) {
-        console.error('Error en MyMemory (Axios):', error.message);
+        console.error('Error en RapidAPI:', error.response ? error.response.data : error.message);
         throw error;
     }
 }
@@ -132,7 +134,7 @@ export async function handleTranslateButton(interaction) {
     if (interaction.customId === 'trans_es') {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
-            const translatedText = await translateWithMyMemory(originalText, 'es');
+            const translatedText = await translateWithRapidAPI(originalText, 'es');
             await interaction.editReply({ 
                 content: `🇪🇸 **Español**\n\n${translatedText}\n\n*Translation requested by: ${interaction.user}*` 
             });
@@ -145,7 +147,7 @@ export async function handleTranslateButton(interaction) {
     if (interaction.customId === 'trans_ru') {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
-            const translatedText = await translateWithMyMemory(originalText, 'ru');
+            const translatedText = await translateWithRapidAPI(originalText, 'ru');
             await interaction.editReply({ 
                 content: `🇷🇺 **Русский**\n\n${translatedText}\n\n*Перевод запрошен: ${interaction.user}*` 
             });
