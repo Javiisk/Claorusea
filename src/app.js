@@ -40,8 +40,8 @@ import { handleVerifyButton, handleVerifyModal } from './utils/verifyHandler.js'
 // ✅ NEW: Style System
 import { handleStyleInteraction } from './utils/styleHandler.js';
 
-// ✅ NEW: Translate System
-import { handleTranslateCommand, handleTranslateButton } from './utils/translateHandler.js';
+// ✅ NEW: Translate System (Including @everyone handler)
+import { handleTranslateCommand, handleTranslateButton, handleEveryoneTranslate } from './utils/translateHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -93,7 +93,7 @@ async function loadCommands() {
         if (cmd && 'data' in cmd && 'execute' in cmd) {
           client.commands.set(cmd.data.name, cmd);
           commands.push(cmd.data.toJSON());
-          console.log(`✅ Loaded command: ${cmd.data.name}`);
+          console.log(`✅ [${commands.length}] Loaded command: ${cmd.data.name}`);
         } else {
           console.log(`⚠️ ${file} missing "data" or "execute"`);
         }
@@ -348,19 +348,25 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
-// ─── DM & TRANSLATE MESSAGE HANDLER ──────────────────────────────────────
+// ─── MESSAGE CREATE (DM, XP, TRANSLATE, EVERYONE) ─────────────────────────
 
 client.on('messageCreate', async (message) => {
-  // Ignore bot messages to prevent loops
   if (message.author.bot) return;
 
   console.log(`🔔 messageCreate fired — channel type: ${message.channel.type}, author: ${message.author.tag}, bot: ${message.author.bot}`);
-  
-  // ✅ Translation Command Handler
+
+  // ✅ 1. Handle @everyone translation trigger
+  if (message.content.startsWith('@everyone')) {
+    await handleEveryoneTranslate(message);
+    return; // Stop here to avoid giving XP for mass mentions
+  }
+
+  // ✅ 2. Handle @translate reply command
   if (message.content.toLowerCase().startsWith('@translate')) {
     await handleTranslateCommand(message);
   }
 
+  // ✅ 3. Standard DM & XP handling
   await handleDM(client, message);
   await handleMessageXp(message);
 });
