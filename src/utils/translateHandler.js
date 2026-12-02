@@ -1,8 +1,8 @@
-// utils/translateHandler.js
+// src/utils/translateHandler.js
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { translate } from '@vitalets/google-translate-api';
 
-// Memoria temporal para guardar el texto. (Si Render se reinicia, se borra).
+// Memoria temporal para guardar el texto
 const textoParaTraducir = new Map();
 
 // 1. Función para crear los botones cuando alguien escribe @translate
@@ -37,7 +37,7 @@ export async function handleTranslateCommand(message) {
             components: [row]
         });
 
-        // Guardamos el texto original asociado al mensaje de los botones
+        // Guardamos el texto original
         textoParaTraducir.set(mensajeBotones.id, textoOriginal);
 
     } catch (error) {
