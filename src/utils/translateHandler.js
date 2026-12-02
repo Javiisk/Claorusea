@@ -18,14 +18,30 @@ async function translateWithRapidAPI(text, targetLang) {
         data: {
             text: text,
             to: targetLang, // 'es' para español, 'ru' para ruso
-            from: 'auto'    // Detección automática del idioma origen
+            from: 'auto'    // Detección automática
         }
     };
 
     try {
         const response = await axios.request(options);
-        // La API puede devolver el texto en diferentes propiedades. Intentamos varias.
-        return response.data.translation || response.data.translated_text || response.data.data?.translations?.[0]?.translatedText || "Error: Formato de respuesta desconocido.";
+        
+        // 👇 ESTO ES LO NUEVO: Imprimimos en los logs lo que responde la API
+        console.log("Respuesta de RapidAPI:", JSON.stringify(response.data));
+
+        // Intentamos buscar la traducción en las propiedades más comunes
+        const translatedText = 
+            response.data.translation || 
+            response.data.translated_text || 
+            response.data.data?.translations?.[0]?.translatedText ||
+            response.data.translatedText ||
+            response.data.result;
+
+        if (!translatedText) {
+            return "Error: No se encontró el texto en la respuesta.";
+        }
+
+        return translatedText;
+
     } catch (error) {
         console.error('Error en RapidAPI:', error.response ? error.response.data : error.message);
         throw error;
