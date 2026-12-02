@@ -2,86 +2,86 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { translate } from '@vitalets/google-translate-api';
 
-// Memoria temporal para guardar el texto
-const textoParaTraducir = new Map();
+// Temporary memory to store text
+const textToTranslate = new Map();
 
-// 1. Función para crear los botones cuando alguien escribe @translate
+// 1. Function to create buttons when someone types @translate
 export async function handleTranslateCommand(message) {
     if (!message.reference || !message.reference.messageId) {
-        return message.reply("⚠️ Debes hacer **Reply** (responder) a un mensaje para traducirlo.");
+        return message.reply("⚠️ You must **Reply** to a message to translate it.");
     }
 
     try {
-        const mensajeOriginal = await message.channel.messages.fetch(message.reference.messageId);
-        const textoOriginal = mensajeOriginal.content;
+        const originalMessage = await message.channel.messages.fetch(message.reference.messageId);
+        const originalText = originalMessage.content;
 
-        if (!textoOriginal) {
-            return message.reply("❌ El mensaje original no tiene texto para traducir.");
+        if (!originalText) {
+            return message.reply("❌ The original message has no text to translate.");
         }
 
-        // Botones con banderas
-        const btnEspañol = new ButtonBuilder()
+        // Flag buttons
+        const btnSpanish = new ButtonBuilder()
             .setCustomId('trans_es')
-            .setEmoji('🇲🇽') // México
+            .setEmoji('🇲🇽') // Mexico
             .setStyle(ButtonStyle.Secondary);
 
-        const btnRuso = new ButtonBuilder()
+        const btnRussian = new ButtonBuilder()
             .setCustomId('trans_ru')
-            .setEmoji('🇷🇺') // Rusia
+            .setEmoji('🇷🇺') // Russia
             .setStyle(ButtonStyle.Secondary);
 
-        const row = new ActionRowBuilder().addComponents(btnEspañol, btnRuso);
+        const row = new ActionRowBuilder().addComponents(btnSpanish, btnRussian);
 
-        const mensajeBotones = await message.reply({
-            content: `**TRANSLATE**\nSelecciona el idioma para traducir el mensaje de ${mensajeOriginal.author}:`,
+        const botMessage = await message.reply({
+            content: `**TRANSLATE**\nSelect a language to translate ${originalMessage.author}'s message:`,
             components: [row]
         });
 
-        // Guardamos el texto original
-        textoParaTraducir.set(mensajeBotones.id, textoOriginal);
+        // Save original text
+        textToTranslate.set(botMessage.id, originalText);
 
     } catch (error) {
-        console.error("Error al buscar el mensaje original:", error);
-        message.reply("❌ Hubo un error al intentar leer el mensaje original.");
+        console.error("Error fetching original message:", error);
+        message.reply("❌ There was an error trying to read the original message.");
     }
 }
 
-// 2. Función para manejar los clics en los botones
+// 2. Function to handle button clicks
 export async function handleTranslateButton(interaction) {
-    const textoOriginal = textoParaTraducir.get(interaction.message.id);
+    const originalText = textToTranslate.get(interaction.message.id);
 
-    if (!textoOriginal) {
+    if (!originalText) {
         return interaction.reply({ 
-            content: "❌ No se encontró el texto original (el bot pudo haberse reiniciado).", 
+            content: "❌ Original text not found (the bot may have restarted).", 
             ephemeral: true 
         });
     }
 
-    // Botón de Español
+    // Spanish Button
     if (interaction.customId === 'trans_es') {
         await interaction.deferReply({ ephemeral: true });
         try {
-            const res = await translate(textoOriginal, { to: 'es' });
+            const res = await translate(originalText, { to: 'es' });
             await interaction.editReply({ 
-                content: `🇪🇸 **Español**\n\n${res.text}\n\n*Traducción solicitada por: ${interaction.user}*` 
+                content: `🇪🇸 **Español**\n\n${res.text}\n\n*Translation requested by: ${interaction.user}*` 
             });
         } catch (error) {
             console.error(error);
-            await interaction.editReply({ content: "❌ Error al traducir al español." });
+            await interaction.editReply({ content: "❌ Error translating to Spanish." });
         }
     }
 
-    // Botón de Ruso
+    // Russian Button
     if (interaction.customId === 'trans_ru') {
         await interaction.deferReply({ ephemeral: true });
         try {
-            const res = await translate(textoOriginal, { to: 'ru' });
+            const res = await translate(originalText, { to: 'ru' });
             await interaction.editReply({ 
                 content: `🇷🇺 **Русский**\n\n${res.text}\n\n*Перевод запрошен: ${interaction.user}*` 
             });
         } catch (error) {
             console.error(error);
-            await interaction.editReply({ content: "❌ Error al traducir al ruso." });
+            await interaction.editReply({ content: "❌ Error translating to Russian." });
         }
     }
 }
