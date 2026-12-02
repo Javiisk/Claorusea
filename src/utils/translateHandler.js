@@ -1,17 +1,42 @@
 // src/utils/translateHandler.js
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { translate } from '@vitalets/google-translate-api';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
+import axios from 'axios';
 
-// Temporary memory to store text
+// Memoria temporal para guardar el texto
 const textToTranslate = new Map();
 
-// 1. Function to handle the @everyone command (Shows the TRANSLATE buttons)
+// Función para traducir con MyMemory usando Axios
+async function translateWithMyMemory(text, targetLang) {
+    const url = 'https://api.mymemory.translated.net/get';
+    
+    const params = {
+        q: text,
+        langpair: `Autodetect|${targetLang}`,
+        // Tu correo para subir el límite diario a 50,000 caracteres
+        de: 'floiriuas@gmail.com' 
+    };
+
+    try {
+        const response = await axios.get(url, { params });
+        
+        if (response.data && response.data.responseStatus === 200) {
+            return response.data.responseData.translatedText;
+        } else {
+            throw new Error(response.data.responseDetails || 'Error en la API de MyMemory');
+        }
+    } catch (error) {
+        console.error('Error en MyMemory (Axios):', error.message);
+        throw error;
+    }
+}
+
+// 1. Función para manejar @everyone (Muestra los botones)
 export async function handleEveryoneTranslate(message) {
     if (message.author.bot) return;
 
     let originalText = "";
 
-    // Check if the message is a Reply to another message
+    // Busca el texto en el mensaje al que se responde o en el anterior
     if (message.reference && message.reference.messageId) {
         try {
             const repliedMessage = await message.channel.messages.fetch(message.reference.messageId);
@@ -20,13 +45,10 @@ export async function handleEveryoneTranslate(message) {
             console.error("Error fetching replied message:", error);
         }
     } else {
-        // If it's not a reply, try to get the previous message in the channel
         try {
             const messages = await message.channel.messages.fetch({ limit: 2 });
             const previousMessage = messages.filter(m => m.id !== message.id).first();
-            if (previousMessage) {
-                originalText = previousMessage.content;
-            }
+            if (previousMessage) originalText = previousMessage.content;
         } catch (error) {
             console.error("Error fetching previous message:", error);
         }
@@ -36,7 +58,6 @@ export async function handleEveryoneTranslate(message) {
         return message.reply("⚠️ I couldn't find any text to translate. Please reply to a message or type text before @everyone.");
     }
 
-    // Create flag buttons
     const btnSpanish = new ButtonBuilder()
         .setCustomId('trans_es')
         .setEmoji('🇲🇽')
@@ -49,17 +70,15 @@ export async function handleEveryoneTranslate(message) {
 
     const row = new ActionRowBuilder().addComponents(btnSpanish, btnRussian);
 
-    // Send the message with buttons (Like in your screenshot)
     const botMessage = await message.reply({
         content: `**TRANSLATE**`,
         components: [row]
     });
 
-    // Save text associated with the bot's message ID
     textToTranslate.set(botMessage.id, originalText);
 }
 
-// 2. Function to handle the @translate reply command (Alternative method)
+// 2. Función para manejar el comando @translate (Reply)
 export async function handleTranslateCommand(message) {
     if (!message.reference || !message.reference.messageId) {
         return message.reply("⚠️ You must **Reply** to a message to translate it.");
@@ -98,42 +117,40 @@ export async function handleTranslateCommand(message) {
     }
 }
 
-// 3. Function to handle button clicks
+// 3. Función para manejar los clics en los botones
 export async function handleTranslateButton(interaction) {
     const originalText = textToTranslate.get(interaction.message.id);
 
     if (!originalText) {
         return interaction.reply({ 
             content: "❌ Original text not found (the bot may have restarted).", 
-            ephemeral: true 
+            flags: MessageFlags.Ephemeral 
         });
     }
 
-    // Spanish Button
+    // Botón de Español
     if (interaction.customId === 'trans_es') {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
-            const res = await translate(originalText, { to: 'es' });
+            const translatedText = await translateWithMyMemory(originalText, 'es');
             await interaction.editReply({ 
-                content: `🇪🇸 **Español**\n\n${res.text}\n\n*Translation requested by: ${interaction.user}*` 
+                content: `🇪🇸 **Español**\n\n${translatedText}\n\n*Translation requested by: ${interaction.user}*` 
             });
         } catch (error) {
-            console.error(error);
-            await interaction.editReply({ content: "❌ Error translating to Spanish." });
+            await interaction.editReply({ content: "❌ Error translating to Spanish. Try again later." });
         }
     }
 
-    // Russian Button
+    // Botón de Ruso
     if (interaction.customId === 'trans_ru') {
-        await interaction.deferReply({ ephemeral: true });
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {
-            const res = await translate(originalText, { to: 'ru' });
+            const translatedText = await translateWithMyMemory(originalText, 'ru');
             await interaction.editReply({ 
-                content: `🇷🇺 **Русский**\n\n${res.text}\n\n*Перевод запрошен: ${interaction.user}*` 
+                content: `🇷🇺 **Русский**\n\n${translatedText}\n\n*Перевод запрошен: ${interaction.user}*` 
             });
         } catch (error) {
-            console.error(error);
-            await interaction.editReply({ content: "❌ Error translating to Russian." });
+            await interaction.editReply({ content: "❌ Error translating to Russian. Try again later." });
         }
     }
 }
