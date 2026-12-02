@@ -7,7 +7,7 @@ import express from 'express';
 import cors from 'cors';
 import { handleDM } from './utils/dmLogger.js';
 import { buildWelcomeMessage } from './utils/welcomeMessage.js';
-import { startPresenceRotation } from './utils/presence.js'; // ✅ CAMBIADO
+import { startPresenceRotation } from './utils/presence.js';
 import { handleTicketButton, handleTicketModal, handleTicketSelect } from './utils/ticketHandlers.js';
 import { handleApplyButton, handleApplyModal } from './utils/applyHandlers.js';
 import { handleFeedbackButton } from './utils/feedbackHandlers.js';
@@ -39,6 +39,9 @@ import { handleVerifyButton, handleVerifyModal } from './utils/verifyHandler.js'
 
 // ✅ NEW: Style System
 import { handleStyleInteraction } from './utils/styleHandler.js';
+
+// ✅ NEW: Translate System
+import { handleTranslateCommand, handleTranslateButton } from './utils/translateHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -169,22 +172,16 @@ client.once('ready', async () => {
   console.log(`✅ Bot connected as ${client.user.tag}`);
   console.log(`📊 Bot is in ${client.guilds.cache.size} guilds`);
 
-  // ✅ NEW: Start the rotating presence system
   startPresenceRotation(client);
-
   attachEventLogging(client);
 
-  // ✅ Staff system
   await ensureStaffTable();
   startStaffSync(client);
 
-  // ✅ NEW: Autoban + Daily summary
   registerAutoban(client);
   startDailyBanSummary(client);
 
-  // ✅ NEW: Server Status updater
   startServerStatusUpdater(client);
-
   startWebServer();
 
   const commands = await loadCommands();
@@ -205,6 +202,12 @@ client.on('interactionCreate', async (interaction) => {
         console.error(`❌ Error in autocomplete for ${interaction.commandName}:`, error);
       }
     }
+    return;
+  }
+
+  // ✅ Translation System Handler
+  if (interaction.isButton() && (interaction.customId === 'trans_es' || interaction.customId === 'trans_ru')) {
+    try { await handleTranslateButton(interaction); } catch (e) { console.error('❌ Error handling translate button:', e); }
     return;
   }
 
@@ -345,10 +348,19 @@ client.on('interactionCreate', async (interaction) => {
   }
 });
 
-// ─── DM MESSAGE HANDLER ──────────────────────────────────────────────────
+// ─── DM & TRANSLATE MESSAGE HANDLER ──────────────────────────────────────
 
 client.on('messageCreate', async (message) => {
+  // Ignore bot messages to prevent loops
+  if (message.author.bot) return;
+
   console.log(`🔔 messageCreate fired — channel type: ${message.channel.type}, author: ${message.author.tag}, bot: ${message.author.bot}`);
+  
+  // ✅ Translation Command Handler
+  if (message.content.toLowerCase().startsWith('@translate')) {
+    await handleTranslateCommand(message);
+  }
+
   await handleDM(client, message);
   await handleMessageXp(message);
 });
@@ -394,7 +406,7 @@ process.on('unhandledRejection', (reason) => {
   console.error('❌ Unhandled Rejection:', reason);
 });
 
-// ─── MANEJO DE SEÑALES ──────────────────────────────────────────────────
+// ─── SIGNAL HANDLING ──────────────────────────────────────────────────
 
 process.on('SIGTERM', () => {
   console.log('⚠️ SIGTERM received, shutting down gracefully...');
