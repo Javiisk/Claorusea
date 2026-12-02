@@ -5,7 +5,61 @@ import { translate } from '@vitalets/google-translate-api';
 // Temporary memory to store text
 const textToTranslate = new Map();
 
-// 1. Function to create buttons when someone types @translate
+// 1. Function to handle the @everyone command (Shows the TRANSLATE buttons)
+export async function handleEveryoneTranslate(message) {
+    if (message.author.bot) return;
+
+    let originalText = "";
+
+    // Check if the message is a Reply to another message
+    if (message.reference && message.reference.messageId) {
+        try {
+            const repliedMessage = await message.channel.messages.fetch(message.reference.messageId);
+            originalText = repliedMessage.content;
+        } catch (error) {
+            console.error("Error fetching replied message:", error);
+        }
+    } else {
+        // If it's not a reply, try to get the previous message in the channel
+        try {
+            const messages = await message.channel.messages.fetch({ limit: 2 });
+            const previousMessage = messages.filter(m => m.id !== message.id).first();
+            if (previousMessage) {
+                originalText = previousMessage.content;
+            }
+        } catch (error) {
+            console.error("Error fetching previous message:", error);
+        }
+    }
+
+    if (!originalText) {
+        return message.reply("⚠️ I couldn't find any text to translate. Please reply to a message or type text before @everyone.");
+    }
+
+    // Create flag buttons
+    const btnSpanish = new ButtonBuilder()
+        .setCustomId('trans_es')
+        .setEmoji('🇲🇽')
+        .setStyle(ButtonStyle.Secondary);
+
+    const btnRussian = new ButtonBuilder()
+        .setCustomId('trans_ru')
+        .setEmoji('🇷🇺')
+        .setStyle(ButtonStyle.Secondary);
+
+    const row = new ActionRowBuilder().addComponents(btnSpanish, btnRussian);
+
+    // Send the message with buttons (Like in your screenshot)
+    const botMessage = await message.reply({
+        content: `**TRANSLATE**`,
+        components: [row]
+    });
+
+    // Save text associated with the bot's message ID
+    textToTranslate.set(botMessage.id, originalText);
+}
+
+// 2. Function to handle the @translate reply command (Alternative method)
 export async function handleTranslateCommand(message) {
     if (!message.reference || !message.reference.messageId) {
         return message.reply("⚠️ You must **Reply** to a message to translate it.");
@@ -19,15 +73,14 @@ export async function handleTranslateCommand(message) {
             return message.reply("❌ The original message has no text to translate.");
         }
 
-        // Flag buttons
         const btnSpanish = new ButtonBuilder()
             .setCustomId('trans_es')
-            .setEmoji('🇲🇽') // Mexico
+            .setEmoji('🇲🇽')
             .setStyle(ButtonStyle.Secondary);
 
         const btnRussian = new ButtonBuilder()
             .setCustomId('trans_ru')
-            .setEmoji('🇷🇺') // Russia
+            .setEmoji('🇷🇺')
             .setStyle(ButtonStyle.Secondary);
 
         const row = new ActionRowBuilder().addComponents(btnSpanish, btnRussian);
@@ -37,7 +90,6 @@ export async function handleTranslateCommand(message) {
             components: [row]
         });
 
-        // Save original text
         textToTranslate.set(botMessage.id, originalText);
 
     } catch (error) {
@@ -46,7 +98,7 @@ export async function handleTranslateCommand(message) {
     }
 }
 
-// 2. Function to handle button clicks
+// 3. Function to handle button clicks
 export async function handleTranslateButton(interaction) {
     const originalText = textToTranslate.get(interaction.message.id);
 
