@@ -64,6 +64,66 @@ const client = new Client({
 
 client.commands = new Collection();
 
+// ─── ROBLOX SERVER STATUS SYSTEM ────────────────────────────────────────
+let statusMessageId = null;
+const serversData = {
+    "Pristine Trees": { staff: 0, campers: 0, time: "0:00 GMT" },
+    "Bubbly Forest": { staff: 0, campers: 0, time: "0:00 GMT" },
+    "Training Server": { staff: 0, campers: 0, time: "0:00 GMT" },
+    "Holy Cliffside": { staff: 0, campers: 0, time: "0:00 GMT" },
+    "Celestial Springs": { staff: 0, campers: 0, time: "0:00 GMT" }
+};
+
+function registerRobloxStatusRoute(app) {
+  app.post('/api/update-servers', async (req, res) => {
+    try {
+      const { serverName, staff, campers, time } = req.body;
+      
+      if (serversData[serverName]) {
+        serversData[serverName] = { staff, campers, time };
+      }
+
+      let content = "SERVER LISTS INFORMATION \n\n" +
+        "Here you will receive the report of active servers; servers mentioned in red need immediate staff assistance! Just as they have to prioritize them above all else.\n\n```diff\n";
+      
+      let lastUpdate = "0:00 GMT";
+
+      for (const [srvName, data] of Object.entries(serversData)) {
+        const prefix = data.staff < data.campers ? "- " : "";
+        content += `${prefix}${srvName} | Staff: ${data.staff} | Campers: ${data.campers}\n`;
+        if (data.time) lastUpdate = data.time;
+      }
+      
+      content += `\nLast Update: ${lastUpdate}\n\`\`\``;
+
+      // ⚠️ PON AQUÍ TU ID DE CANAL O USA LA VARIABLE DE ENTORNO EN RENDER
+      const channelId = process.env.SERVER_STATUS_CHANNEL_ID || "PON_TU_ID_DE_CANAL_AQUI"; 
+      
+      const channel = await client.channels.fetch(channelId).catch(() => null);
+      
+      if (channel) {
+        if (statusMessageId) {
+          const message = await channel.messages.fetch(statusMessageId).catch(() => null);
+          if (message) {
+            await message.edit(content);
+          } else {
+            const newMessage = await channel.send(content);
+            statusMessageId = newMessage.id;
+          }
+        } else {
+          const newMessage = await channel.send(content);
+          statusMessageId = newMessage.id;
+        }
+      }
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error("❌ Error en robloxStatus:", error);
+      res.status(500).json({ error: "Error interno" });
+    }
+  });
+}
+// ─────────────────────────────────────────────────────────────────────────
+
 // ─── LOAD COMMANDS ──────────────────────────────────────────────────────
 
 async function loadCommands() {
@@ -158,8 +218,9 @@ function startWebServer() {
   registerGetChannelsRoute(app, client);
   registerSendContainerRoute(app, client);
 
-  // ✅ Server Status API
+  // ✅ Server Status API (El que acabo de agregar)
   registerServerStatusRoute(app);
+  registerRobloxStatusRoute(app); // 👈 AQUÍ LLAMAMOS A LA NUEVA RUTA
 
   app.listen(port, () => {
     console.log(`✅ Web server running on port ${port}`);
@@ -358,7 +419,7 @@ client.on('messageCreate', async (message) => {
   // ✅ 1. Handle @everyone translation trigger
   if (message.content.startsWith('@everyone')) {
     await handleEveryoneTranslate(message);
-    return; // Stop here to avoid giving XP for mass mentions
+    return;
   }
 
   // ✅ 2. Handle @translate reply command
