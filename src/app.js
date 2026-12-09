@@ -97,7 +97,7 @@ function registerRobloxStatusRoute(app) {
       content += `\nLast Update: ${lastUpdate}\n\`\`\``;
 
       // ⚠️ PON AQUÍ TU ID DE CANAL O USA LA VARIABLE DE ENTORNO EN RENDER
-      const channelId = process.env.SERVER_STATUS_CHANNEL_ID || "PON_TU_ID_DE_CANAL_AQUI"; 
+      const channelId = process.env.SERVER_STATUS_CHANNEL_ID || "1546992108160679986"; 
       
       const channel = await client.channels.fetch(channelId).catch(() => null);
       
