@@ -208,6 +208,11 @@ async function registerCommands(commands) {
 
     console.log(`🔄 Registering ${commands.length} commands...`);
 
+console.log(
+  "🔎 COMMAND #48 DETAILS:",
+  JSON.stringify(commands[48], null, 2)
+);
+
     await rest.put(
       Routes.applicationCommands(process.env.CLIENT_ID),
       { body: commands }
