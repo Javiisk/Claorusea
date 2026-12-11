@@ -30,6 +30,7 @@ import { startDailyBanSummary } from './utils/dailyBanSummary.js';
 import { registerAuthRoutes } from './web/auth.js';
 import { registerGetChannelsRoute } from './web/getChannels.js';
 import { registerSendContainerRoute } from './web/sendContainer.js';
+import { registerRobloxHoursRoute } from './web/robloxHours.js';
 
 // ✅ NEW: Server Status
 import { registerServerStatusRoute } from './utils/serverStatusDB.js';
