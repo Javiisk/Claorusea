@@ -1,7 +1,10 @@
-// src/commands/Roblox/eligibles.js
+
 import {
-  SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits,
+  SlashCommandBuilder,
+  EmbedBuilder,
+  PermissionFlagsBits,
 } from 'discord.js';
+
 import { pgDb } from '../../utils/postgresDatabase.js';
 
 const PUEBLA_UTC_OFFSET_HOURS = 6;
@@ -9,9 +12,14 @@ const PUEBLA_UTC_OFFSET_HOURS = 6;
 function getWeekStart(now = new Date()) {
   const start = new Date(now);
   start.setUTCHours(PUEBLA_UTC_OFFSET_HOURS, 0, 0, 0);
+
   const daysSinceMonday = (start.getUTCDay() + 6) % 7;
   start.setUTCDate(start.getUTCDate() - daysSinceMonday);
-  if (start.getTime() > now.getTime()) start.setUTCDate(start.getUTCDate() - 7);
+
+  if (start.getTime() > now.getTime()) {
+    start.setUTCDate(start.getUTCDate() - 7);
+  }
+
   return start.getTime();
 }
 
@@ -21,15 +29,18 @@ function formatTime(minutes) {
 }
 
 async function getActiveStaffHours() {
-  if (!pgDb.isAvailable() || !pgDb.pool) throw new Error('PostgreSQL is not available');
+  if (!pgDb.isAvailable() || !pgDb.pool) {
+    throw new Error('PostgreSQL is not available');
+  }
+
   const now = Date.now();
   const weekStart = getWeekStart(new Date(now));
+
   const result = await pgDb.pool.query(
     `SELECT
        s.discord_id,
        s.roblox_username,
        s.rank,
-       s.rank_number,
        COALESCE(SUM(
          GREATEST(0,
            LEAST(COALESCE(h.ended_at, $2), $2) - GREATEST(h.started_at, $1)
@@ -41,15 +52,15 @@ async function getActiveStaffHours() {
        AND h.started_at < $2
        AND COALESCE(h.ended_at, $2) > $1
      WHERE s.is_active = TRUE
-       AND s.rank_number >= 9
-     GROUP BY s.discord_id, s.roblox_username, s.rank, s.rank_number
+     GROUP BY s.discord_id, s.roblox_username, s.rank
      ORDER BY weekly_minutes DESC`,
     [weekStart, now],
   );
+
   return result.rows.map(row => ({
     discordId: row.discord_id,
     robloxName: row.roblox_username || 'Unknown',
-    rank: row.rank || 'N/A',
+    rank: row.rank || 'Manual Staff',
     minutes: Math.floor(Number(row.weekly_minutes) || 0),
   }));
 }
@@ -72,11 +83,15 @@ export default {
 
   async execute(interaction) {
     await interaction.deferReply();
+
     try {
       const type = interaction.options.getString('type');
       const users = await getActiveStaffHours();
+
       if (!users.length) {
-        return interaction.editReply({ content: '❌ No hay staff activo de rango 9 o superior registrado en PostgreSQL.' });
+        return interaction.editReply({
+          content: '❌ No active staff members are registered in PostgreSQL.',
+        });
       }
 
       let title = '';
@@ -85,11 +100,13 @@ export default {
 
       if (type === 'promotion') {
         title = '⬆️ Eligible for Promotion (30+ min this week)';
-        filtered = users.filter(user => user.minutes >= 30).sort((a, b) => b.minutes - a.minutes);
+        filtered = users.filter(user => user.minutes >= 30)
+          .sort((a, b) => b.minutes - a.minutes);
         color = 0x57F287;
       } else if (type === 'demotion') {
         title = '⬇️ Eligible for Demotion (under 30 min this week)';
-        filtered = users.filter(user => user.minutes < 30).sort((a, b) => a.minutes - b.minutes);
+        filtered = users.filter(user => user.minutes < 30)
+          .sort((a, b) => a.minutes - b.minutes);
         color = 0xED4245;
       } else {
         title = '🏆 Shifter of the Week';
@@ -100,8 +117,8 @@ export default {
       if (!filtered.length) {
         return interaction.editReply({
           content: type === 'sotw'
-            ? '❌ No hay horas registradas esta semana para elegir SOTW.'
-            : `❌ No hay usuarios que cumplan los criterios de **${type}** esta semana.`,
+            ? '❌ No hours have been recorded this week for SOTW.'
+            : `❌ No users currently meet the **${type}** criteria this week.`,
         });
       }
 
@@ -120,7 +137,10 @@ export default {
       await interaction.editReply({ embeds: [embed] });
     } catch (error) {
       console.error('[Eligibles] PostgreSQL query failed:', error);
-      await interaction.editReply({ content: '❌ No pude consultar las horas en PostgreSQL. Revisa que la base de datos esté disponible.' });
+
+      await interaction.editReply({
+        content: '❌ Could not retrieve staff hours from PostgreSQL. Please check database availability.',
+      });
     }
   },
 };
