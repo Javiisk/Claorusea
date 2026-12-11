@@ -1,4 +1,4 @@
-// src/commands/Roblox/hours.js
+
 import {
   SlashCommandBuilder, ContainerBuilder, TextDisplayBuilder, MessageFlags,
 } from 'discord.js';
@@ -41,6 +41,7 @@ async function getHoursData(discordId) {
   await ensureHoursTable();
   const now = Date.now();
   const weekStart = getCurrentWeekStart(new Date(now));
+
   const weeklyResult = await pgDb.pool.query(
     `SELECT COALESCE(SUM(GREATEST(0,
        LEAST(COALESCE(ended_at, $2), $2) - GREATEST(started_at, $1)
@@ -49,13 +50,16 @@ async function getHoursData(discordId) {
      WHERE discord_id=$3 AND started_at<$2 AND COALESCE(ended_at,$2)>$1`,
     [weekStart, now, discordId],
   );
+
   const latestResult = await pgDb.pool.query(
     `SELECT started_at, ended_at FROM ${HOURS_TABLE}
      WHERE discord_id=$1 ORDER BY started_at DESC LIMIT 1`,
     [discordId],
   );
+
   const latest = latestResult.rows[0] || null;
   const end = latest?.ended_at == null ? now : Number(latest.ended_at);
+
   return {
     weeklyMinutes: Math.floor(Number(weeklyResult.rows[0]?.weekly_minutes || 0)),
     lastSessionMinutes: latest ? Math.floor(Math.max(0, end - Number(latest.started_at)) / 60000) : 0,
@@ -67,25 +71,39 @@ export default {
   data: new SlashCommandBuilder()
     .setName('hours')
     .setDescription('Check how many hours you have played this week')
-    .addUserOption(opt => opt.setName('user').setDescription('User to check hours for').setRequired(false)),
+    .addUserOption(opt =>
+      opt.setName('user')
+        .setDescription('User to check hours for')
+        .setRequired(false)),
 
   async execute(interaction) {
     const target = interaction.options.getUser('user') || interaction.user;
+
     try {
       const requester = await getStaff(interaction.user.id);
-      if (!requester?.isActive || Number(requester.rankNumber) < 9) {
-        return interaction.reply({ content: '❌ Solo el staff vinculado y activo con rango Roblox 9 o superior puede usar este comando.', ephemeral: true });
+
+      if (!requester?.isActive) {
+        return interaction.reply({
+          content: '❌ Only active registered staff members can use this command.',
+          ephemeral: true,
+        });
       }
 
       const targetStaff = await getStaff(target.id);
-      if (!targetStaff?.isActive || Number(targetStaff.rankNumber) < 9) {
-        return interaction.reply({ content: '❌ Ese usuario no figura como staff activo con rango 9 o superior.', ephemeral: true });
+
+      if (!targetStaff?.isActive) {
+        return interaction.reply({
+          content: '❌ This user is not registered as active staff.',
+          ephemeral: true,
+        });
       }
 
       const data = await getHoursData(target.id);
       const weekly = formatTime(data.weeklyMinutes);
       const lastSession = formatTime(data.lastSessionMinutes);
-      const lastJoin = data.lastJoinTimestamp ? `<t:${Math.floor(data.lastJoinTimestamp / 1000)}:R>` : 'Never';
+      const lastJoin = data.lastJoinTimestamp
+        ? `<t:${Math.floor(data.lastJoinTimestamp / 1000)}:R>`
+        : 'Never';
 
       const container = new ContainerBuilder()
         .setAccentColor(null)
@@ -98,12 +116,19 @@ export default {
           ].join('\n')),
         );
 
-      await interaction.reply({ components: [container], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+      await interaction.reply({
+        components: [container],
+        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      });
     } catch (error) {
       console.error('[Hours] Could not load staff hours from PostgreSQL:', error);
       const message = 'I could not load your hours right now. Please try again later.';
-      if (interaction.deferred || interaction.replied) await interaction.followUp({ content: message, ephemeral: true });
-      else await interaction.reply({ content: message, ephemeral: true });
+
+      if (interaction.deferred || interaction.replied) {
+        await interaction.followUp({ content: message, ephemeral: true });
+      } else {
+        await interaction.reply({ content: message, ephemeral: true });
+      }
     }
   },
 };
