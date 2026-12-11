@@ -237,6 +237,8 @@ client.once('ready', async () => {
   startPresenceRotation(client);
   attachEventLogging(client);
 
+  await initializeDatabase();
+
   await ensureStaffTable();
   startStaffSync(client);
 
