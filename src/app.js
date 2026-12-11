@@ -35,7 +35,6 @@ import { registerRobloxHoursRoute } from './web/robloxHours.js';
 // ✅ NEW: Server Status
 import { registerServerStatusRoute } from './utils/serverStatusDB.js';
 import { startServerStatusUpdater } from './utils/serverStatusUpdater.js';
-import { registerRobloxHoursRoute } from './web/robloxHours.js';
 
 // ✅ NEW: Verification System
 import { handleVerifyButton, handleVerifyModal } from './utils/verifyHandler.js';
