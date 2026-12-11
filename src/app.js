@@ -174,6 +174,22 @@ async function registerCommands(commands) {
   try {
     const rest = new REST().setToken(process.env.DISCORD_TOKEN);
 
+    commands.forEach((command, index) => {
+      const options = command.options || [];
+      let optionalSeen = false;
+
+      for (const option of options) {
+        if (option.required === false) {
+          optionalSeen = true;
+        } else if (option.required === true && optionalSeen) {
+          console.error(
+            `❌ INVALID COMMAND #${index}: /${command.name} | Required option "${option.name}" is after an optional option.`
+          );
+        }
+      }
+    });
+
+
     console.log(`🔄 Registering ${commands.length} commands...`);
 
     await rest.put(
