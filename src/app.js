@@ -179,6 +179,22 @@ async function registerCommands(commands) {
       let optionalSeen = false;
 
       for (const option of options) {
+        if (option.required !== true) {
+          optionalSeen = true;
+        } else if (optionalSeen) {
+          console.error(
+            `❌ INVALID COMMAND #${index}: /${command.name}`,
+            JSON.stringify(options, null, 2)
+          );
+        }
+      }
+    });
+
+    commands.forEach((command, index) => {
+      const options = command.options || [];
+      let optionalSeen = false;
+
+      for (const option of options) {
         if (option.required === false) {
           optionalSeen = true;
         } else if (option.required === true && optionalSeen) {
