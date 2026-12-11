@@ -223,6 +223,7 @@ function startWebServer() {
   // ✅ Server Status API (El que acabo de agregar)
   registerServerStatusRoute(app);
   registerRobloxStatusRoute(app); // 👈 AQUÍ LLAMAMOS A LA NUEVA RUTA
+  registerRobloxHoursRoute(app);
 
   app.listen(port, () => {
     console.log(`✅ Web server running on port ${port}`);
