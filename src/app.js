@@ -20,6 +20,7 @@ import { attachEventLogging } from './utils/eventLogger.js';
 // ✅ Staff system
 import { ensureStaffTable } from './utils/staffStorage.js';
 import { startStaffSync } from './utils/staffSync.js';
+import { initializeDatabase } from './utils/database.js';
 
 // ✅ NEW: Autoban + Daily Summary
 import { registerAutoban } from './events/autobanMessage.js';
